@@ -11,6 +11,8 @@ import { Label } from "@/components/ui/label";
 import { motion } from "framer-motion";
 import { ArrowRight, Check } from "lucide-react";
 import Image from "next/image";
+import { ThemedRybbitTextLogo } from "../../components/ThemedRybbitTextLogo";
+import { ThemedRybbitLogo } from "../../components/ThemedRybbitLogo";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import React, { Suspense, useEffect, useState } from "react";
@@ -241,7 +243,7 @@ export default function SignupPage() {
                   value={orgName}
                   onChange={(e) => handleOrgNameChange(e.target.value)}
                   required
-                  className="h-10 transition-all bg-neutral-800/50 border-neutral-700"
+                  className="h-10 transition-all bg-white dark:bg-neutral-800/50 border-neutral-300 dark:border-neutral-700 text-neutral-900 dark:text-neutral-100"
                 />
               </div>
 
@@ -296,7 +298,7 @@ export default function SignupPage() {
                   value={domain}
                   onChange={(e) => setDomain(e.target.value.toLowerCase())}
                   required
-                  className="h-10 transition-all bg-neutral-800/50 border-neutral-700"
+                  className="h-10 transition-all bg-white dark:bg-neutral-800/50 border-neutral-300 dark:border-neutral-700 text-neutral-900 dark:text-neutral-100"
                 />
                 <p className="text-xs text-muted-foreground">Enter the domain of the website you want to track</p>
               </div>
@@ -329,7 +331,7 @@ export default function SignupPage() {
       <div className="flex justify-center items-center h-screen w-full">
         <Card className="w-full max-w-sm p-1">
           <CardHeader>
-            <Image src="/rybbit.svg" alt="Rybbit" width={32} height={32} />
+            <ThemedRybbitLogo alt="Rybbit" width={32} height={32} />
             <CardTitle className="text-2xl flex justify-center">Sign Up Disabled</CardTitle>
           </CardHeader>
           <CardContent>
@@ -368,7 +370,7 @@ export default function SignupPage() {
         {/* Logo and title above the card */}
         <div className="relative z-10 mb-6 text-center">
           <a href="https://rybbit.io" target="_blank" className="inline-block mb-2">
-            <Image src="/rybbit-text.svg" alt="Rybbit" width={150} height={34} />
+            <ThemedRybbitTextLogo width={150} height={34} alt="Rybbit" />
           </a>
           <h1 className="text-lg text-neutral-300">Get started with Rybbit</h1>
         </div>
