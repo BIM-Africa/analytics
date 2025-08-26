@@ -1,5 +1,6 @@
 import cors from "@fastify/cors";
 import fastifyStatic from "@fastify/static";
+import multipart from "@fastify/multipart";
 import { toNodeHandler } from "better-auth/node";
 import Fastify from "fastify";
 import { dirname, join } from "path";
@@ -76,6 +77,12 @@ import { trackEvent } from "./services/tracker/trackEvent.js";
 // need to import telemetry service here to start it
 import { telemetryService } from "./services/telemetryService.js";
 import { extractSiteId, isSitePublic } from "./utils.js";
+import { getSiteImports } from "./api/sites/getSiteImports.js";
+import { importSiteData } from "./api/sites/importSiteData.js";
+import boss from "./db/postgres/boss.js";
+import { registerCsvParseWorker } from "./services/import/workers/csvParseWorker.js";
+import { registerDataInsertWorker } from "./services/import/workers/dataInsertWorker.js";
+import { createJobQueues } from "./services/import/workers/queues.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -158,6 +165,13 @@ server.register(cors, {
   methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"],
   allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With"],
   credentials: true,
+});
+
+server.register(multipart, {
+  limits: {
+    fileSize: IS_CLOUD ? 100 * 1024 * 1024 : undefined, // 100 MB max file size, infinite for self-hosted
+    files: 1, // only allow 1 file
+  }
 });
 
 // Serve static files
@@ -334,6 +348,10 @@ server.post("/api/session-replay/record/:site", recordSessionReplay);
 server.get("/api/session-replay/list/:site", getSessionReplays);
 server.get("/api/session-replay/:sessionId/:site", getSessionReplayEvents);
 
+// Imports
+server.post("/api/import-site-data/:site", importSiteData);
+server.get("/api/get-site-imports/:site", getSiteImports);
+
 // Administrative
 server.get("/api/config", getConfig);
 server.post("/api/add-site", addSite);
@@ -416,6 +434,11 @@ const start = async () => {
 
     telemetryService.startTelemetryCron();
 
+    await boss.start();
+    await createJobQueues();
+    await registerCsvParseWorker();
+    await registerDataInsertWorker();
+
     // Start the server first
     await server.listen({ port: 3001, host: "0.0.0.0" });
     server.log.info("Server is listening on http://0.0.0.0:3001");
@@ -438,6 +461,7 @@ const start = async () => {
     //     });
     // }
   } catch (err) {
+    await boss.stop();
     server.log.error(err);
     process.exit(1);
   }

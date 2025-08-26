@@ -3,8 +3,8 @@ import {
   PutObjectCommand,
   GetObjectCommand,
   DeleteObjectCommand,
-  GetObjectCommandOutput,
 } from "@aws-sdk/client-s3";
+import { Upload } from "@aws-sdk/lib-storage";
 import { NodeHttpHandler } from "@smithy/node-http-handler";
 import { Readable } from "stream";
 import { gunzipSync } from "zlib";
@@ -198,6 +198,86 @@ class R2StorageService {
       );
     } catch (error) {
       console.error("[R2Storage] Failed to delete batch:", error);
+      // Non-critical error, log but don't throw
+    }
+  }
+
+  /**
+   * Store an import CSV file in R2 using streaming upload
+   */
+  async storeImportFile(key: string, fileStream: Readable): Promise<void> {
+    if (!this.enabled || !this.client) {
+      throw new Error("R2 storage is not enabled");
+    }
+
+    try {
+      const upload = new Upload({
+        client: this.client,
+        params: {
+          Bucket: this.bucketName,
+          Key: key,
+          Body: fileStream,
+          ContentType: "text/csv",
+        },
+        queueSize: 4,
+        partSize: 5 * 1024 * 1024,
+        leavePartsOnError: false,
+      });
+
+      await upload.done();
+      this.logger.info({ key }, "Successfully stored import file");
+    } catch (error) {
+      this.logger.error({ error, key }, "Failed to store import file");
+      throw error;
+    }
+  }
+
+  /**
+   * Retrieve an import CSV file from R2 as a stream
+   */
+  async getImportFileStream(key: string): Promise<Readable> {
+    if (!this.enabled || !this.client) {
+      throw new Error("R2 storage is not enabled");
+    }
+
+    try {
+      const response = await this.client.send(
+        new GetObjectCommand({
+          Bucket: this.bucketName,
+          Key: key,
+        }),
+      );
+
+      if (!response.Body) {
+        throw new Error("Empty response body");
+      }
+
+      this.logger.info({ key }, "Successfully retrieved import file stream");
+      return response.Body as Readable;
+    } catch (error) {
+      this.logger.error({ error, key }, "Failed to retrieve import file stream");
+      throw error;
+    }
+  }
+
+  /**
+   * Delete an import file from R2 (for cleanup after processing)
+   */
+  async deleteImportFile(key: string): Promise<void> {
+    if (!this.enabled || !this.client) {
+      return;
+    }
+
+    try {
+      await this.client.send(
+        new DeleteObjectCommand({
+          Bucket: this.bucketName,
+          Key: key,
+        }),
+      );
+      this.logger.info({ key }, "Successfully deleted import file");
+    } catch (error) {
+      this.logger.error({ error, key }, "Failed to delete import file");
       // Non-critical error, log but don't throw
     }
   }

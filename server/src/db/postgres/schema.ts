@@ -11,6 +11,7 @@ import {
   real,
   check,
   index,
+  pgEnum,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
@@ -59,7 +60,7 @@ export const sites = pgTable(
     createdBy: text("created_by")
       .notNull()
       .references(() => user.id),
-    organizationId: text("organization_id").references(() => organization.id),
+    organizationId: text("organization_id").notNull().references(() => organization.id),
     public: boolean().default(false),
     saltUserIds: boolean().default(false),
     blockBots: boolean().default(true).notNull(),
@@ -581,4 +582,44 @@ export const notificationChannels = pgTable(
       name: "notification_channels_created_by_user_id_fk",
     }),
   ],
+);
+
+export const importSourceEnum = pgEnum("import_source_enum", [
+  "umami",
+]);
+
+export const importStatusEnum = pgEnum("import_status_enum", [
+  "pending",
+  "processing",
+  "completed",
+  "failed",
+]);
+
+// Import status table for tracking data import progress
+export const importStatus = pgTable(
+  "import_status",
+  {
+    importId: text("import_id").primaryKey().notNull(),
+    siteId: integer("site_id").notNull(),
+    organizationId: text("organization_id").notNull(),
+    source: importSourceEnum("source").notNull(),
+    status: importStatusEnum("status").notNull().default("pending"),
+    importedEvents: integer("imported_events").notNull().default(0),
+    errorMessage: text("error_message"),
+    startedAt: timestamp("started_at", { mode: "string" }).notNull().defaultNow(),
+    completedAt: timestamp("completed_at", { mode: "string" }),
+    fileName: text("file_name").notNull(),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.siteId],
+      foreignColumns: [sites.siteId],
+      name: "import_status_site_id_sites_site_id_fk",
+    }),
+    foreignKey({
+      columns: [table.organizationId],
+      foreignColumns: [organization.id],
+      name: "import_status_organization_id_organization_id_fk",
+    }),
+  ]
 );
